@@ -5,7 +5,7 @@ import * as Tools from './components/Tools';
 
 const toolList: Tool[] = [
   { id: 'triage', name: 'MTS Triage', category: 'Critical', icon: '🚨', description: 'Malaysian Triage Scale calculator' },
-  { id: 'vitals', name: 'Vitals Interp', category: 'Assessment', icon: '📊', description: 'Analyze BP, HR, SpO2 & more' },
+  { id: 'vitals', name: 'Vital Signs Interpreter', category: 'Assessment', icon: '📊', description: 'Analyze BP, HR, SpO2 & more' },
   { id: 'timer', name: 'Rate Timer', category: 'Critical', icon: '⏱️', description: 'CPR / Respiratory rate timer' },
   { id: 'burns', name: 'Burn Assessment', category: 'Critical', icon: '🔥', description: 'Rule of 9s & Parkland Formula' },
   { id: 'pat', name: 'PAT Assessment', category: 'Paediatrics', icon: '🔺', description: 'Paediatric Assessment Triangle' },
