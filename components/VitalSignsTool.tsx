@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 
 // Vital Signs Tool Implementation
 
@@ -46,58 +46,82 @@ export const VitalSignsTool = () => {
 
   const [isAwake, setIsAwake] = useState(true);
 
-  // Helper to convert age to total hours for easier comparison
-  const getAgeInHours = (a: Age) => {
-    switch (a.unit) {
-      case 'years': return a.value * 365 * 24;
-      case 'months': return a.value * 30 * 24; // approx
-      case 'days': return a.value * 24;
-      case 'hours': return a.value;
-      default: return 0;
-    }
+  // Helper to convert age to comparable units
+  const getAgeValues = (a: Age) => {
+     let hours = 0;
+     let months = 0;
+
+     switch (a.unit) {
+       case 'years':
+         months = a.value * 12;
+         hours = a.value * 365 * 24;
+         break;
+       case 'months':
+         months = a.value;
+         hours = a.value * 30 * 24; // Approximation for hours, but months is exact
+         break;
+       case 'days':
+         months = a.value / 30.4375; // Average days per month
+         hours = a.value * 24;
+         break;
+       case 'hours':
+         months = a.value / (30.4375 * 24);
+         hours = a.value;
+         break;
+     }
+
+     return { months, hours };
   };
 
-  const ageInHours = getAgeInHours(age);
-  const ageInDays = ageInHours / 24;
-  const ageInMonths = ageInDays / 30;
-  const ageInYears = ageInDays / 365;
+  const { months: ageInMonths, hours: ageInHours } = getAgeValues(age);
+
+  // Derived helper for years
+  const ageInYears = ageInMonths / 12;
 
   // Reference Ranges Logic based on "Vital Signs_PNG_PedsCases Notes.png"
 
   const getHrRange = () => {
-    // Neonate (<28 d)
-    if (ageInDays < 28) return isAwake ? { min: 100, max: 205 } : { min: 90, max: 160 };
+    // Neonate (<28 d = < ~0.92 months)
+    // Using 1 month as approx cutoff if weeks not specified, but 28 days is precise.
+    if (ageInHours < 28 * 24) return isAwake ? { min: 100, max: 205 } : { min: 90, max: 160 };
+
     // Infant (1-12 mos)
+    // Note: Chart says "Infant (1-12 mos)", "Toddler (1-2 y)"
+    // 12 months is included in Infant.
     if (ageInMonths <= 12) return isAwake ? { min: 100, max: 190 } : { min: 90, max: 160 };
-    // Toddler (1-2 y)
-    if (ageInYears <= 2) return isAwake ? { min: 98, max: 140 } : { min: 80, max: 120 };
-    // Preschool (3-5 y)
-    if (ageInYears <= 5) return isAwake ? { min: 80, max: 120 } : { min: 65, max: 100 };
-    // School-age (6-11 y)
-    if (ageInYears <= 11) return isAwake ? { min: 75, max: 118 } : { min: 58, max: 90 };
-    // Adolescent (12-15 y) -> extending to 18 for general purpose if needed, but chart says 12-15
+
+    // Toddler (1-2 y) -> 12.01 months to 24 months
+    if (ageInMonths <= 24) return isAwake ? { min: 98, max: 140 } : { min: 80, max: 120 };
+
+    // Preschool (3-5 y) -> 24.01 months to 60 months
+    if (ageInMonths <= 60) return isAwake ? { min: 80, max: 120 } : { min: 65, max: 100 };
+
+    // School-age (6-11 y) -> 60.01 months to 132 months
+    if (ageInMonths <= 132) return isAwake ? { min: 75, max: 118 } : { min: 58, max: 90 };
+
+    // Adolescent (12-15 y) -> > 132 months
     return isAwake ? { min: 60, max: 100 } : { min: 50, max: 90 };
   };
 
   const getRrRange = () => {
-    // Infant (<1 y)
-    if (ageInYears < 1) return { min: 30, max: 53 };
-    // Toddler (1-2 y)
-    if (ageInYears <= 2) return { min: 22, max: 37 };
-    // Preschool (3-5 y)
-    if (ageInYears <= 5) return { min: 20, max: 28 };
-    // School-age (6-11 y)
-    if (ageInYears <= 11) return { min: 18, max: 25 };
+    // Infant (<1 y) -> < 12 months
+    if (ageInMonths < 12) return { min: 30, max: 53 };
+
+    // Toddler (1-2 y) -> 12 to 24 months
+    if (ageInMonths <= 24) return { min: 22, max: 37 };
+
+    // Preschool (3-5 y) -> 24 to 60 months
+    if (ageInMonths <= 60) return { min: 20, max: 28 };
+
+    // School-age (6-11 y) -> 60 to 132 months
+    if (ageInMonths <= 132) return { min: 18, max: 25 };
+
     // Adolescent (12-15 y)
     return { min: 12, max: 20 };
   };
 
   const getBpRange = () => {
-    // Chart has specific weight based for birth (12h) which we might not have info for.
-    // We will use age based approximation from the chart.
-
-    // Birth (12h) - Assuming >3kg for general term neonate if not specified, but ranges are distinct.
-    // Let's stick to time based.
+    // Time-based ranges for neonates/infants
 
     if (ageInHours <= 12) {
        // Using 3kg range as default for term
@@ -106,22 +130,33 @@ export const VitalSignsTool = () => {
     if (ageInHours <= 96) { // Neonate 96h
        return { sbp: { min: 67, max: 84 }, dbp: { min: 35, max: 53 }, hypotension: 60 };
     }
-    if (ageInMonths <= 12) { // Infant 1-12m
+
+    // Infant (1-12 mos)
+    if (ageInMonths <= 12) {
        return { sbp: { min: 72, max: 104 }, dbp: { min: 37, max: 56 }, hypotension: 70 };
     }
-    if (ageInYears <= 2) { // Toddler 1-2y
+
+    // Toddler (1-2 y)
+    if (ageInMonths <= 24) {
        return { sbp: { min: 86, max: 106 }, dbp: { min: 42, max: 63 }, hypotension: 70 + (ageInYears * 2) };
     }
-    if (ageInYears <= 5) { // Preschool 3-5y
+
+    // Preschool (3-5 y)
+    if (ageInMonths <= 60) {
        return { sbp: { min: 89, max: 112 }, dbp: { min: 46, max: 72 }, hypotension: 70 + (ageInYears * 2) };
     }
-    if (ageInYears <= 9) { // School age 6-9y
+
+    // School age (6-9 y) -> up to 108 months
+    if (ageInMonths <= 108) {
        return { sbp: { min: 97, max: 115 }, dbp: { min: 57, max: 76 }, hypotension: 70 + (ageInYears * 2) };
     }
-    if (ageInYears <= 11) { // Preadolescent 10-11y
+
+    // Preadolescent (10-11 y) -> up to 132 months
+    if (ageInMonths <= 132) {
        return { sbp: { min: 102, max: 120 }, dbp: { min: 61, max: 80 }, hypotension: 90 };
     }
-    // Adolescent 12-15y
+
+    // Adolescent (12-15 y)
     return { sbp: { min: 110, max: 131 }, dbp: { min: 64, max: 83 }, hypotension: 90 };
   };
 
